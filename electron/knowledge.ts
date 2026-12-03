@@ -10,9 +10,11 @@ function terms(text:string){
   : [token]));
 }
 
-export function retrieveContext(query:string,sources:Source[]){
+export interface KnowledgeExcerpt {label:string;chunk:string}
+
+export function retrieveExcerpts(query:string,sources:Source[]): KnowledgeExcerpt[] {
  const wanted=terms(query.slice(0,8000));
- if(!wanted.size)return '';
+ if(!wanted.size)return [];
  return sources.flatMap(({label,text})=>{
   const chunks:string[]=[];
   for(let offset=0;offset<text.length;offset+=650)chunks.push(text.slice(offset,offset+800));
@@ -24,5 +26,13 @@ export function retrieveContext(query:string,sources:Source[]){
    return {label,chunk,score};
   });
  }).filter(item=>item.score>0).sort((a,b)=>b.score-a.score).slice(0,5)
- .map(({label,chunk})=>'['+label+']\n'+chunk).join('\n\n');
+ .map(({label,chunk})=>({label,chunk}));
+}
+
+export function formatExcerpts(excerpts: KnowledgeExcerpt[]): string {
+ return excerpts.map(({label,chunk})=>'['+label+']\n'+chunk).join('\n\n');
+}
+
+export function retrieveContext(query:string,sources:Source[]): string {
+ return formatExcerpts(retrieveExcerpts(query,sources));
 }

@@ -1,0 +1,6 @@
+{
+ "formatVersion":1,"id":"local.desktop-control","name":"Windows 桌面操作","version":"1.0.0",
+ "description":"按窗口标题截图、点击和输入。截图会发送给当前模型。需要 Windows 和 Node.js。",
+ "skills":["skill/SKILL.md"],
+ "mcpServers":[{"name":"Windows 桌面操作","transport":"stdio","command":"node","args":["${pluginDir}/server.mjs"],"cwd":"${pluginDir}"}]
+}

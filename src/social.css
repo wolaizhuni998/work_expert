@@ -200,3 +200,238 @@
 .social-app .session-actions {flex-wrap:wrap;gap:8px}
 .social-app .session-actions button {background:transparent;border:0;color:#555e66;box-shadow:none;font-size:13px}
 .social-app .session-actions button:hover {background:#e7eaec}
+
+.connection-test-status,.connection-test-failed { overflow-wrap:anywhere }
+.social-app .entity-card .connection-test-failed { color:#9d2828 }
+
+.compact-context-text { white-space:pre-wrap; overflow-wrap:anywhere; max-height:18rem; overflow:auto }
+
+.message-sources { margin:6px 0; color:#505961; font-size:12px }
+.message-sources summary { cursor:pointer }
+.message-sources ul { max-height:240px; overflow:auto; margin:6px 0; padding:8px 12px; list-style:none; background:#fff; border:1px solid #e1e4e7; border-radius:6px }
+.message-sources li+li { border-top:1px solid #e1e4e7; padding-top:8px }
+.message-sources p { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0 8px }
+
+/* Conversation layout */
+.social-app .conversation-sidebar {
+ width:clamp(200px,19vw,282px);
+ padding:18px 11px 0;
+}
+.social-app .social-header {gap:12px; padding-inline:18px}
+.social-app .chat-title > div {gap:7px}
+.social-app .header-actions {gap:4px; flex-shrink:0}
+.social-app .header-actions > button {
+ min-height:32px;
+ padding:5px 9px;
+ color:#41474e;
+ background:transparent;
+ border:1px solid transparent;
+ border-radius:6px;
+ box-shadow:none;
+}
+.social-app .header-actions > button:hover {background:#f0f2f4}
+.social-app .header-actions > button[aria-pressed="true"],
+.social-app .header-actions > button[aria-expanded="true"] {
+ background:#edf2ef;
+ border-color:#e2ebe5;
+ color:#205b46;
+}
+.social-app .composer-tools {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ gap:0 10px;
+ padding:8px 12px 0;
+}
+.social-app .composer-mode {grid-column:1; grid-row:1; min-width:0; flex-wrap:wrap}
+.social-app .composer-mode select {min-width:0; max-width:100%}
+.social-app .composer-tool-buttons {grid-column:2; grid-row:1; gap:3px}
+.social-app .composer-context {
+ grid-column:1/-1;
+ grid-row:2;
+ gap:4px 8px;
+ margin-top:5px;
+ padding-top:5px;
+ border-top:1px solid #edf0f2;
+}
+.social-app .composer-context .composer-workspace {
+ max-width:165px;
+ background:#f0f3f5;
+ color:#414950;
+}
+.social-app .composer-context .composer-workspace:hover {background:#e7ecef}
+.social-app .composer .round-picker > div {top:100%;bottom:auto}
+.social-app .overview {background:#fbfcfc; border-color:#dfe4e6; box-shadow:-6px 0 18px #27323b12}
+.outcome-card > details > summary {padding:7px 0; overflow-wrap:anywhere}
+@media (max-width:1160px) {
+ .social-app .social-header {padding-inline:12px}
+ .social-app .header-actions > button {padding-inline:6px}
+ .social-app .header-online {display:none}
+ .social-app .chat-scroll {padding-inline:18px}
+ .social-app .composer-wrap {padding-inline:14px}
+}
+
+/* Keep the writing surface in the same place before and after the first message. */
+.social-app .rail {padding-top:12px;background:#f0f0ed}
+.social-app .rail-main {margin-top:0;gap:5px}
+.social-app .rail-button {gap:4px;padding:9px 0}
+.social-app .rail-button.selected {background:#dce8e1;color:#185b45}
+.social-app .rail-bottom .rail-button span {display:none}
+.social-app .conversation-sidebar {background:#fff;border-color:#e9e8e4}
+.social-app .conversation-item.current {background:#edf1ee}
+.social-app .chat-content,.social-app .chat-scroll,.social-app .composer-wrap {background:#fafaf8}
+.social-app .new-session {justify-content:flex-start}
+.social-app .new-session .chat-scroll {flex:1 1 auto;min-height:0;overflow:auto;display:grid;place-items:center;padding:40px 18px 16px}
+.conversation-intro ul {display:flex;justify-content:center;flex-wrap:wrap;gap:22px;margin:0;padding:0;list-style:none}
+.conversation-intro li {display:grid;justify-items:center;align-content:start;gap:5px;width:108px;overflow-wrap:anywhere;text-align:center}
+.intro-avatar {display:grid;place-items:center;width:50px;height:50px;border-radius:17px;color:white;font-size:20px;margin-bottom:6px}
+.conversation-intro strong {font-size:14px;font-weight:550;color:#292e30}
+.conversation-intro small {color:#696e70;font-size:12px}
+.social-app .chat-content .composer-wrap {width:100%;max-width:960px;margin:0 auto;padding:10px 24px 20px;flex-shrink:0}
+.social-app .chat-content .composer {display:flex;flex-direction:column;background:white;border:1px solid #dedfdb;border-radius:14px;box-shadow:0 3px 14px #25292207}
+.social-app .chat-content .composer textarea {order:-1;min-height:60px;height:66px;padding:14px 16px 6px;line-height:1.5}
+.social-app .chat-content .composer-tools {order:0;padding:3px 12px}
+.social-app .chat-content .composer-context {border:0;padding:0;margin:0}
+.social-app .chat-content .composer-bottom {padding:5px 14px 11px}
+.social-app .chat-content .round-picker > div {top:auto;bottom:100%}
+.social-app .chat-content .composer:focus-within {border-color:#89a397}
+.social-app .message .avatar {box-shadow:none}
+.social-app .message-meta time {font-size:11px;color:#777d80}
+
+.social-app .chat-content .composer {border-radius:20px;padding:4px 5px 6px;box-shadow:0 2px 10px #20292209}
+.social-app .chat-content .composer textarea {height:64px;padding:12px 13px 4px;background:transparent}
+.compose-bar,.compose-actions {display:flex;align-items:center;gap:5px}
+.compose-bar {padding:3px 6px;flex-wrap:wrap}
+.compose-actions {margin-left:auto;position:relative}
+.social-app .compose-bar button,.social-app .compose-bar select {background:transparent;color:#40464c;border:0;border-radius:8px;min-height:34px;padding:6px 9px}
+.social-app .compose-bar button:hover,.social-app .compose-bar select:hover {background:#f0f2f2}
+.social-app .compose-bar .add-menu-trigger {anchor-name:--compose-add;background:#f0f2f2;border-radius:50%;width:34px;padding:0}
+.social-app .compose-bar .compose-actions .send {border-radius:50%;width:36px;height:36px;padding:0;background:#216b54;color:white}
+.social-app .compose-bar .compose-actions .send:disabled {background:#e7ebe9;color:#7b8680}
+.social-app .compose-bar .stop {color:#a83730}
+#compose-menu {position:fixed;position-anchor:--compose-add;inset:auto auto calc(anchor(top) + 10px) anchor(left);margin:0;width:310px;max-height:min(420px,60vh);overflow:auto;padding:8px;background:white;border:1px solid #e1e4e2;border-radius:16px;box-shadow:0 8px 32px #17231c1c;color:#303635}
+#compose-menu .menu-caption {padding:9px 10px 5px;color:#707979;font-size:12px}
+#compose-menu .composer-context {display:grid;gap:2px}
+#compose-menu button,#compose-menu select,#compose-menu .attachment-picker,#compose-menu summary {display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;max-width:100%;height:auto;min-height:37px;padding:8px 10px;font-size:14px;color:#303635;background:white;text-align:left;border-radius:8px}
+#compose-menu button:hover,#compose-menu summary:hover,#compose-menu .attachment-picker:hover {background:#f1f3f2}
+#compose-menu .round-picker > div {position:static;box-shadow:none;border:0;padding:2px 16px}
+#compose-menu .round-picker summary:after {content:'⌄';margin-left:auto}
+#compose-menu .attachment-picker input {width:100%;height:100%;margin:0}
+.compose-actions .emoji-popover {bottom:44px;right:0}
+
+/* Compact desktop controls */
+.social-app .rail {width:48px;padding:10px 5px;background:#f1f2f1}
+.social-app .rail .rail-button {height:36px;padding:0;gap:0;border-radius:5px!important}
+.social-app .rail-button span {display:none}
+.social-app .rail .rail-button svg {width:18px;height:18px;stroke-width:1.65}
+.social-app .rail .rail-button.selected {background:#e1e6e3;color:#215c49}
+.social-app .rail .rail-profile {width:28px;height:28px;border-radius:7px}
+.social-app .rail-main {gap:4px}
+.social-app .conversation-sidebar {padding:12px 9px 0}
+.social-app .conversation-heading {margin:0 6px 10px}
+.social-app .conversation-heading h1 {font-size:15px}
+.social-app .new-chat-button {width:27px;height:27px;padding:0;background:transparent;border-radius:4px;box-shadow:none}
+.social-app .new-chat-button svg {width:17px;height:17px}
+.social-app .chat-search {height:31px;min-height:31px;border-radius:5px}
+.social-app .conversation-item {padding:9px 8px;border-radius:4px!important}
+.social-app .social-header {height:46px;min-height:46px;padding-inline:15px}
+.social-app .overview {top:46px}
+.social-app .chat-title h2 {font-size:14px;font-weight:550}
+.social-app .header-actions > button {min-height:27px;padding:3px 7px;font-size:12px;border-radius:4px}
+.social-app .header-actions svg,.social-app .compose-bar svg {width:15px;height:15px;stroke-width:1.7}
+.social-app .chat-content .composer {border-radius:10px;box-shadow:none;padding:2px 4px 4px}
+.social-app .chat-content .composer textarea {height:52px;min-height:48px;padding:10px 10px 4px;font-size:14px}
+.social-app .compose-bar {padding:2px 5px;gap:3px}
+.social-app .compose-actions {gap:1px}
+.social-app .compose-bar button,.social-app .compose-bar select {min-height:28px;padding:4px 7px;font-size:12px;border-radius:4px}
+.social-app .compose-bar .add-menu-trigger {width:28px;height:28px;background:transparent;border-radius:4px}
+.social-app .compose-bar .add-menu-trigger:hover {background:#eef0ef}
+.social-app .compose-bar .compose-actions .send {width:28px;height:28px;border-radius:6px}
+#compose-menu {width:256px;padding:5px;border-radius:9px;box-shadow:0 4px 16px #18221d15}
+#compose-menu button,#compose-menu select,#compose-menu .attachment-picker,#compose-menu summary {min-height:30px;padding:5px 9px;font-size:13px;border-radius:4px}
+.social-app .intro-avatar {width:36px;height:36px;border-radius:9px;font-size:15px}
+.social-app .conversation-intro ul {gap:8px}
+.social-app .conversation-intro strong {font-size:13px}
+.social-app .message .avatar {width:30px;height:30px;min-width:30px;border-radius:6px;font-size:13px}
+.social-app .overview button,.social-app .page-scroll .card-actions button {min-height:28px;padding:5px 9px;font-size:12px;border-radius:5px;box-shadow:none}
+.social-app .overview .member-row {padding:6px 2px}
+
+.flow-directory {max-width:760px;margin:0 auto;padding:12px 4px;color:#262b2e}
+.flow-directory h1 {font-size:20px;font-weight:600;margin:20px 0 5px}
+.flow-directory p {font-size:13px;color:#616970;margin:0 0 19px}
+.social-app .flow-directory .flow-entry {
+ display:grid;grid-template-columns:20px minmax(0,1fr) 16px;align-items:center;
+ gap:15px;width:100%;padding:15px 12px;text-align:left;color:#282e31;
+ background:transparent;border:0;border-top:1px solid #e9ebeb;border-radius:0;box-shadow:none
+}
+.social-app .flow-directory .flow-entry:hover {background:#f1f4f2}
+.flow-entry strong {font-size:14px;font-weight:550}
+.flow-entry small {display:block;margin-top:5px;color:#667079;font-size:12px;white-space:pre-wrap}
+.flow-entry svg:last-child {color:#81898c}
+.social-app .conversation-sidebar .conversation-list {padding:0;overflow-x:hidden}
+.social-app .conversation-list .conversation-item {
+ display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;
+ width:100%;margin:1px 0;padding:10px 9px;min-height:58px;align-items:center
+}
+.social-app .conversation-item .chat-portrait {width:34px;height:34px;min-width:34px;border-radius:8px;box-shadow:none;font-size:15px}
+.social-app .conversation-item .mosaic {padding:2px;gap:1px}
+.social-app .conversation-item .mosaic span {font-size:9px;min-width:0;min-height:0;width:auto;height:auto}
+.social-app .conversation-copy {min-width:0;width:100%;overflow:hidden}
+.social-app .conversation-copy>div {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:baseline}
+.social-app .conversation-copy strong,.social-app .conversation-copy p {display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.social-app .conversation-copy strong {font-size:13px;font-weight:550;line-height:19px}
+.social-app .conversation-copy time {font-size:11px;color:#70787e;font-variant-numeric:tabular-nums}
+.social-app .conversation-copy p {margin:3px 0 0;color:#656f75;font-size:12px;line-height:17px}
+.social-app .conversation-sidebar .chat-filters {margin:8px 6px;gap:18px}
+.social-app .chat-filters button {background:transparent;padding:5px 1px;border:0;border-bottom:2px solid transparent;border-radius:0;color:#626b72}
+.social-app .chat-filters button.active {background:transparent;border-bottom-color:#287957;color:#205d44}
+
+.social-app .main:has(.people-list) .page-heading {
+ max-width:840px;width:100%;margin:0 auto;padding:18px 24px 10px;align-items:flex-end;
+}
+.social-app .main:has(.people-list) .page-heading h1 {font-size:20px;letter-spacing:0;margin:12px 0 0;color:#25292c}
+.social-app .main:has(.people-list) .page-heading p {display:none}
+.social-app .main:has(.people-list) .page-heading .primary {padding:5px 10px;min-height:28px;font-size:12px;border-radius:5px;box-shadow:none}
+.social-app .page-scroll:has(.people-list) {padding:0 24px 24px}
+.people-list {max-width:792px;margin:auto;color:#292e31}
+.person-line {display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:start;gap:13px;padding:15px 3px;border-bottom:1px solid #e9ebec}
+.person-icon,.social-app .overview .member-row .avatar {display:grid;place-items:center;width:32px;height:32px;min-width:32px;border-radius:7px;color:white;font-size:14px;box-shadow:none}
+.person-info {overflow-wrap:anywhere;line-height:1.55}
+.person-info strong {font-weight:550;font-size:14px}
+.person-info span,.person-info small,.person-info summary {font-size:12px;color:#636c74}
+.person-info span {margin-left:6px}
+.person-info small {display:block;margin:2px 0}
+.person-info summary {cursor:pointer;width:fit-content}
+.person-info p {white-space:pre-wrap;line-height:1.75;margin:7px 0 0}
+.person-actions {display:flex;align-items:center;gap:3px}
+.social-app .person-actions button {padding:6px 8px;background:transparent;border:0;border-radius:4px;box-shadow:none;font-size:12px;color:#424b50}
+.social-app .person-actions button:hover {background:#e9eeec}
+.social-app .overview {width:276px;background:white;padding:14px 16px;color:#30373b}
+.social-app .overview .overview-heading {font-size:15px;color:#242a2e;margin:0;padding:0 0 8px}
+.social-app .overview .overview-section {padding:12px 0;margin:0;border-color:#e9ebec}
+.social-app .overview .overview-section:empty {display:none}
+.social-app .overview .overview-section p {font-size:12px;line-height:1.6;color:#60686e;margin:4px 0;overflow-wrap:anywhere}
+.social-app .overview .section-label {font-size:12px;color:#626b72;margin:0 0 7px;letter-spacing:0}
+.social-app .overview .member-row {margin:0;padding:5px 3px;min-height:40px;color:#282e31}
+.social-app .overview .member-row strong {font-size:13px;font-weight:500}
+.social-app .overview .member-row small {font-size:11px;color:#68737b}
+.social-app .overview button svg {width:15px;height:15px}
+.social-app .overview .group-settings-button {background:transparent;border:0;color:#286749;justify-content:flex-start;margin:4px 0 0}
+.social-app .overview .workbench-settings {padding:0;margin:0;border:0;border-bottom:1px solid #edf0f0;border-radius:0;background:transparent}
+.social-app .overview .workbench-settings>summary {display:flex;align-items:center;justify-content:space-between;padding:10px 4px;font-weight:500;font-size:13px;color:#30373b;list-style:none}
+.social-app .overview .workbench-settings>summary:after {content:'';width:6px;height:6px;border-right:1px solid #788086;border-bottom:1px solid #788086;transform:rotate(-45deg);margin-right:5px}
+.social-app .overview .workbench-settings[open]>summary:after {transform:rotate(45deg)}
+.social-app .overview .workbench-settings>summary:hover,.social-app .overview .member-row:hover {background:#f4f6f5}
+.social-app .overview .workbench-settings[open] {padding-bottom:12px}
+.social-app .overview .workbench-settings:last-of-type {margin-bottom:14px}
+@media(max-width:1150px){
+ .person-line {grid-template-columns:34px minmax(0,1fr)}
+ .person-actions {grid-column:2;flex-wrap:wrap}
+}
+
+.flow-group {margin-top:18px}
+.flow-group h2 {font-size:12px;color:#596469;font-weight:600;margin:0 0 6px}
+.social-app .flow-choice .flow-entry {cursor:pointer;padding-block:10px;list-style:none}
+.flow-choice[open] .flow-entry svg:last-child {transform:rotate(90deg)}
+.flow-preview {padding:0 12px 12px 47px}
+.flow-preview p {margin:5px 0 8px;line-height:1.55}
+.social-app .flow-preview button {padding:4px 8px;border-radius:5px;font-size:12px}

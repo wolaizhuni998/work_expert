@@ -64,7 +64,7 @@ export class Capabilities {
   change.undone=true;
   this.commit();
  }
- async execute(runId:string,projectId:string,agentId:string,entry:ExposedTool,args:Record<string,unknown>,signal:AbortSignal,reserve=0){
+ async execute(runId:string,projectId:string,agentId:string,entry:ExposedTool,args:Record<string,unknown>,signal:AbortSignal,reserve=0,onWindowImage?:(url:string)=>void){
   signal.throwIfAborted();
   const local=entry.serverId==='local-workspace';
   const scope=()=>{
@@ -73,7 +73,9 @@ export class Capabilities {
    if(!root||!this.store.state.members[projectId]?.includes(agentId))throw new Error('当前会话未授权项目目录');
    return {name:'本地项目文件',root};
   };
-  const policy=local?entry.policy:this.authorize(agentId,projectId,entry.serverId,entry.tool.name).policy;
+  const desktop = entry.tool.name === 'desktop_window';
+  const grantedPolicy=local?entry.policy:this.authorize(agentId,projectId,entry.serverId,entry.tool.name).policy;
+  const policy=desktop?'ask':grantedPolicy;
   const fingerprint=JSON.stringify(scope());
   const validity=new AjvJsonSchemaValidator().getValidator(entry.tool.inputSchema)(args);if(!validity.valid)throw new Error('模型提供的工具参数不符合工具定义');
   const activity:ToolActivity={id:id(),runId,projectId,agentId,serverId:entry.serverId,serverName:scope().name,toolName:entry.tool.name,arguments:structuredClone(args),status:policy==='ask'?'pending':'running',createdAt:now()};this.store.state.toolActivities.push(activity);
@@ -114,7 +116,14 @@ export class Capabilities {
     return activity.result;
    }
    const result=await this.withClient(this.getServer(entry.serverId),timed,client=>client.callTool({name:entry.tool.name,arguments:structuredClone(args)},undefined,{signal:timed,timeout:30000}));
-   signal.throwIfAborted();const content=Array.isArray(result.content)?result.content:[];const text=content.map(c=>c.type==='text'&&typeof c.text==='string'?c.text:`[${c.type} 内容，当前只显示文本]`).join('\n').slice(0,16000);activity.status=result.isError?'failed':'completed';activity.result=text||'工具已完成，无文本结果';return `${result.isError?'工具返回错误：':''}${activity.result}`;
+   signal.throwIfAborted();const content=Array.isArray(result.content)?result.content:[];if (desktop && !result.isError) {
+    const image = content.find(item=>item.type==='image');
+    if (!image || image.mimeType!=='image/jpeg' || typeof image.data!=='string' || image.data.length>2800000) {
+     throw new Error('窗口截图无效');
+    }
+    onWindowImage?.('data:image/jpeg;base64,'+image.data);
+   }
+   const text=content.map(c=>desktop&&c.type==='image'?'窗口截图已加入本轮模型上下文':c.type==='text'&&typeof c.text==='string'?c.text:`[${c.type} 内容，当前只显示文本]`).join('\n').slice(0,16000);activity.status=result.isError?'failed':'completed';activity.result=text||'工具已完成，无文本结果';return `${result.isError?'工具返回错误：':''}${activity.result}`;
   }catch(error){activity.status=signal.aborted?'cancelled':'failed';activity.result=signal.aborted?'已请求取消，外部服务已产生的副作用可能无法撤回':local&&error instanceof Error?error.message:'工具执行失败或配置已改变，未自动重试';if(local&&!signal.aborted)return '文件操作失败：'+activity.result;throw new Error(activity.result);}finally{this.pending.delete(activity.id);this.commit();}
  }
  async close(){for(const [key,resolve] of this.pending){const a=this.store.state.toolActivities.find(a=>a.id===key);if(a)a.status='cancelled';resolve(false);}this.pending.clear();await Promise.allSettled([...this.sessions].map(s=>s.close()));}

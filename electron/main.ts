@@ -1,3 +1,4 @@
+import {deployCloud} from './cloud.js';
 import {validateAttachments} from './attachments.js';
 import {LocalAccount} from './account.js';
 import {listWorkspace,checkWorkspace} from './workspace.js';
@@ -89,7 +90,28 @@ async function handle(action:string,raw:unknown){
    if(p.key){const key=str(p.key,'API Key',4000);if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('系统加密不可用，密钥未保存');store.setSecret(connection.id,await safeStorage.encryptStringAsync(key));connection.hasKey=true;}
    if(existing)Object.assign(existing,connection);else s.connections.push(connection);engine.commit();return connection.id;
   }
-  case 'connection.test':{const c=find(s.connections,p.id);if(c.kind==='mock')return '模拟连接可用，不产生费用';let result='';await generate(c,await getKey(c.id),[{role:'user',content:'Reply only OK.'}],AbortSignal.timeout(20000),t=>{result+=t;});s.usage.calls++;s.usage.unknown++;engine.commit();return `连接成功：${result.slice(0,80)}`;}
+  case 'connection.test': {
+   const connection = find(s.connections, p.id);
+   if (connection.kind === 'mock') return '模拟连接可用';
+   const key = await getKey(connection.id);
+   const timeout = AbortSignal.timeout(45_000);
+   const start = performance.now();
+   s.usage.calls++;
+   try {
+    const usage = await generate(connection, key, [{role:'user',content:'Reply only OK.'}], timeout, () => {});
+    if (usage) {
+     s.usage.inputTokens += usage.input;
+     s.usage.outputTokens += usage.output;
+    } else s.usage.unknown++;
+    return `文本连接成功 · ${((performance.now() - start) / 1000).toFixed(1)} 秒`;
+   } catch (error) {
+    s.usage.unknown++;
+    if (timeout.aborted) throw new Error('连接测试超过 45 秒。请检查网络或模型服务状态');
+    throw error;
+   } finally {
+    engine.commit();
+   }
+  }
   case 'agent.save':{const existing=p.id?find(s.agents,p.id):undefined;find(s.connections,p.connectionId);const a:Agent={id:existing?.id??id(),name:str(p.name,'成员姓名',40),role:str(p.role,'成员职责',80),instructions:str(p.instructions,'角色说明',4000),connectionId:p.connectionId,color:existing?.color??['#7564d8','#4e9b87','#ce8c49','#6389bb'][s.agents.length%4]};if(existing)Object.assign(existing,a);else s.agents.push(a);engine.commit();return a.id;}
   case 'run.retryMember': {
    const budget=Number(p.maxCalls??10);
@@ -156,6 +178,25 @@ async function handle(action:string,raw:unknown){
    if(!draft.trim())throw new Error('模型未返回优化草稿');
    return draft.trim().slice(0,4000);
   }
+  case 'project.compactContext.rebuild': {
+   const project = find(s.projects, p.projectId);
+   if (engine.active?.run.projectId === project.id) throw new Error('请等本轮对话结束再安排重建');
+   if (!project.compactContext) throw new Error('当前会话尚无压缩摘要');
+   project.rebuildCompactContext = p.enabled === true;
+   engine.commit();
+   return true;
+  }
+  case 'project.compactContext.update': {
+   const project = find(s.projects, p.projectId);
+   if (engine.active?.run.projectId === project.id) throw new Error('请等本轮对话结束再修订摘要');
+   const previous = project.compactContext;
+   if (!previous || previous.updatedAt !== p.updatedAt || previous.throughId !== p.throughId) {
+    throw new Error('摘要已更新，请查看最新版本后重试');
+   }
+   project.compactContext = {...previous,text:str(p.text,'压缩摘要',4800),updatedAt:now()};
+   engine.commit();
+   return true;
+  }
   case 'project.summary': {
    const project=find(s.projects,p.projectId);
    if(typeof p.summary!=='string'||p.summary.length>6000)throw new Error('摘要最多 6000 字');
@@ -202,6 +243,11 @@ async function handle(action:string,raw:unknown){
    run.acceptance={checkedAt:now(),results:checkWorkspace(project.workspace,project.acceptanceChecks)};
    engine.commit();
    return true;
+  }
+  case 'project.cloud.deploy': {
+   const project=find(s.projects,p.projectId);
+   if(!project.workspace)throw new Error('请先绑定项目目录');
+   return deployCloud(project.workspace,String(p.env),str(p.folder,'发布目录',400),String(p.name??''),String(p.kind));
   }
   case 'project.workspace.verify': {
    if(engine.active)throw new Error('请等待当前工作结束后再验证');

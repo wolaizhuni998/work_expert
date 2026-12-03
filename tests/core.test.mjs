@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Store} from '../dist-main/store.js';
 import {Engine} from '../dist-main/engine.js';
 import {endpoint} from '../dist-main/domain.js';
-import {decodeSSE,generate} from '../dist-main/provider.js';
+import {decodeSSE,generate,toolTurn} from '../dist-main/provider.js';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -58,4 +58,209 @@ test('member retry keeps previous results and targets only the failed member',as
  assert.equal(original.status,'failed');
  assert.equal(store.state.runs.at(-1).status,'completed');
  store.close();
+});
+
+test('model adapter accepts a base URL and a complete endpoint for chat and tools', async () => {
+ const original = global.fetch;
+ const requests = [];
+ global.fetch = async (url, options) => {
+  requests.push({url, body:JSON.parse(options.body)});
+  return Response.json({choices:[{message:{content:'OK'},finish_reason:'stop'}]});
+ };
+ try {
+  const signal = new AbortController().signal;
+  const messages = [{role:'user',content:'test'}];
+  for (const baseUrl of ['https://example.com/v1/', 'https://example.com/v1/chat/completions']) {
+   const connection = {baseUrl,model:'test'};
+   let text = '';
+   await generate(connection,'',messages,signal,chunk => text += chunk);
+   assert.equal(text,'OK');
+   assert.equal((await toolTurn(connection,'',messages,[],signal)).text,'OK');
+  }
+  assert.equal(requests.length,4);
+  assert.ok(requests.every(request => request.url === 'https://example.com/v1/chat/completions'));
+  assert.deepEqual(requests.map(request => request.body.stream),[true,false,true,false]);
+ } finally {
+  global.fetch = original;
+ }
+});
+
+test('model adapter reports HTTP errors and rejects a reasoning-only reply', async () => {
+ const original = global.fetch;
+ try {
+  const connection = {baseUrl:'https://example.com/v1',model:'test'};
+  const request = () => generate(connection,'',[],new AbortController().signal,() => {});
+  for (const status of [401,403,404,429,500]) {
+   global.fetch = async () => new Response('fixture-secret',{status});
+   await assert.rejects(request(), error => error.message.includes(String(status)) && !error.message.includes('fixture-secret'));
+  }
+  global.fetch = async () => new Response(
+   'data: {"choices":[{"delta":{"reasoning_content":"thinking"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+   {headers:{'content-type':'text/event-stream'}},
+  );
+  await assert.rejects(request(), /未返回正文或附件/);
+ } finally {
+  global.fetch = original;
+ }
+});
+
+test('a model timeout keeps the peer reply and retries only the timed-out member', async () => {
+ const store = new Store(':memory:');
+ const originalFetch = global.fetch;
+ try {
+  const [first, second] = store.state.agents;
+  const project = store.state.projects[0];
+  store.state.members[project.id] = [first.id,second.id];
+  const template = store.state.connections[0];
+  store.state.connections = [first,second].map((agent,index) => {
+   agent.connectionId = 'fixture-' + index;
+   return {...template,id:agent.connectionId,kind:'api',baseUrl:'https://fixture.example/v1',model:agent.connectionId};
+  });
+  const attempts = [];
+  global.fetch = async (_url, options) => {
+   const {model} = JSON.parse(options.body);
+   const shouldTimeout = model === first.connectionId && !attempts.includes(model);
+   attempts.push(model);
+   if (shouldTimeout) {
+    await new Promise(resolve => setTimeout(resolve,30));
+    assert.ok(attempts.includes(second.connectionId));
+    throw new DOMException('fixture timeout','TimeoutError');
+   }
+   return Response.json({choices:[{message:{content:'完成独立回复'},finish_reason:'stop'}]});
+  };
+  const engine = new Engine(store,async () => '',() => {});
+  engine.start(project.id,'比较实现方案','chat',undefined,8);
+  await engine.active.promise;
+  const failed = store.state.messages.find(message => message.agentId === first.id);
+  const completed = store.state.messages.find(message => message.agentId === second.id);
+  assert.equal(failed.status,'failed');
+  assert.equal(failed.errorKind,'timeout');
+  assert.equal(completed.status,'complete');
+  const priorAttempts = attempts.length;
+  engine.retry(project.id,failed.id,8);
+  await engine.active.promise;
+  assert.deepEqual(attempts.slice(priorAttempts),[first.connectionId]);
+  assert.equal(store.state.messages.find(message => message.id === completed.id).text,'完成独立回复');
+  assert.equal(store.state.messages.at(-1).status,'complete');
+ } finally {
+  global.fetch = originalFetch;
+  store.close();
+ }
+});
+
+test('queued summary rebuild preserves the prior summary until success', async () => {
+ const store = new Store(':memory:');
+ const originalFetch = global.fetch;
+ try {
+  const project = store.state.projects[0];
+  project.compactContext = {throughId:'2',text:'旧摘要',updatedAt:'2026-12-03'};
+  project.rebuildCompactContext = true;
+  const messages = Array.from({length:10},(_,index)=>({
+   id:String(index),name:'用户',status:'complete',text:'原始消息 '+index,
+  }));
+  let fail = true;
+  global.fetch = async (_url, options) => {
+   const request = JSON.parse(options.body);
+   const input = JSON.parse(request.messages[1].content);
+   assert.equal(input.previous,'');
+   assert.equal(input.messages.length,3);
+   assert.ok(input.messages[0].text.includes('原始消息 0'));
+   if (fail) return new Response('',{status:503});
+   return Response.json({choices:[{message:{content:'重建摘要'},finish_reason:'stop'}]});
+  };
+  const engine = new Engine(store,async()=>'',()=>{});
+  const connection = {baseUrl:'https://fixture.example/v1',model:'test'};
+  const run = {calls:0,maxCalls:5};
+  const signal = new AbortController().signal;
+  assert.match(await engine.prepareHistory(project,messages,run,connection,1,signal),/旧摘要/);
+  assert.equal(project.rebuildCompactContext,true);
+  fail = false;
+  const result = await engine.prepareHistory(project,messages,run,connection,1,signal);
+  assert.match(result,/重建摘要/);
+  assert.match(result,/原始消息 3/);
+  assert.match(result,/原始消息 9/);
+  assert.equal(project.compactContext.throughId,'2');
+  assert.equal(project.rebuildCompactContext,undefined);
+ } finally {
+  global.fetch = originalFetch;
+  store.close();
+ }
+});
+
+test('model message records the same knowledge excerpts provided to the API', async () => {
+ const store = new Store(':memory:');
+ const originalFetch = global.fetch;
+ try {
+  const project = store.state.projects[0];
+  const agent = store.state.agents[0];
+  Object.assign(store.state.connections.find(item=>item.id===agent.connectionId), {
+   kind:'api',baseUrl:'https://fixture.example/v1',model:'test',
+  });
+  project.knowledge = [
+   {id:'relevant',name:'部署手册',text:'发布流程需要先验证安装包',createdAt:''},
+   {id:'irrelevant',name:'财务',text:'预算统计',createdAt:''},
+  ];
+  let input;
+  global.fetch = async (_url, options) => {
+   input = JSON.parse(options.body).messages;
+   return Response.json({choices:[{message:{content:'先验证安装包'},finish_reason:'stop'}]});
+  };
+  const engine = new Engine(store,async()=>'',()=>{});
+  engine.start(project.id,'发布流程','direct',agent.id,3);
+  await engine.active.promise;
+  const message = store.state.messages.at(-1);
+  assert.equal(message.status,'complete');
+  assert.deepEqual(message.knowledgeExcerpts,[{label:'部署手册',chunk:'发布流程需要先验证安装包'}]);
+  assert.ok(input.some(entry=>entry.content.includes('[部署手册]\n发布流程需要先验证安装包')));
+ } finally {
+  global.fetch=originalFetch;
+  store.close();
+ }
+});
+
+test('Anthropic Messages adapts streaming, image input and tool round trips', async () => {
+ const original = global.fetch;
+ const requests = [];
+ global.fetch = async (url, options) => {
+  assert.equal(url,'https://api.anthropic.com/v1/messages');
+  assert.equal(options.headers['x-api-key'],'test-key');
+  assert.equal(options.headers['anthropic-version'],'2023-06-01');
+  const body = JSON.parse(options.body);
+  requests.push(body);
+  if (!body.stream) return Response.json({
+   content:[{type:'tool_use',id:'fixture-call',name:'lookup',input:{query:'example'}}],
+   stop_reason:'tool_use',usage:{input_tokens:12,output_tokens:5},
+  });
+  const events = [
+   {type:'message_start',message:{usage:{input_tokens:12,output_tokens:0}}},
+   {type:'content_block_delta',delta:{type:'text_delta',text:'Claude fixture'}},
+   {type:'message_delta',delta:{stop_reason:'end_turn'},usage:{output_tokens:5}},
+   {type:'message_stop'},
+  ];
+  return new Response(events.map(event=>'data: '+JSON.stringify(event)+'\n\n').join(''),{headers:{'content-type':'text/event-stream'}});
+ };
+ try {
+  const connection = {baseUrl:'https://api.anthropic.com/v1',model:'fixture-claude'};
+  const messages = [
+   {role:'system',content:'Test instruction'},
+   {role:'user',content:[{type:'text',text:'Look'},{type:'image_url',image_url:{url:'data:image/png;base64,AA=='}}]},
+  ];
+  const signal = new AbortController().signal;
+  let text = '';
+  assert.deepEqual(await generate(connection,'test-key',messages,signal,chunk=>text+=chunk),{input:12,output:5});
+  assert.equal(text,'Claude fixture');
+  assert.equal(requests[0].system,'Test instruction');
+  assert.equal(requests[0].messages[0].content[1].source.media_type,'image/png');
+  const tools = [{type:'function',function:{name:'lookup',description:'Read a fixture',parameters:{type:'object'}}}];
+  const turn = await toolTurn(connection,'test-key',messages,tools,signal);
+  assert.deepEqual(turn.calls,[{id:'fixture-call',type:'function',function:{name:'lookup',arguments:'{"query":"example"}'}}]);
+  await toolTurn(connection,'test-key',[...messages,
+   {role:'assistant',content:null,tool_calls:turn.calls},
+   {role:'tool',content:'fixture result',tool_call_id:'fixture-call'},
+  ],tools,signal);
+  assert.deepEqual(requests[1].tools[0].input_schema,{type:'object'});
+  assert.deepEqual(requests[2].messages.at(-1).content[0],{type:'tool_result',tool_use_id:'fixture-call',content:'fixture result'});
+ } finally {
+  global.fetch = original;
+ }
 });

@@ -33,17 +33,17 @@ try{
  await page.screenshot({path:'test-results/03-tasks.png'});
  // Test real HTTP adapter and encrypted storage against a deterministic local fixture.
  let authenticated=false;
- const server=createServer(async(req,res)=>{let raw='';for await(const c of req)raw+=c;assert.equal(JSON.parse(raw).model,'fixture-model');authenticated=req.headers.authorization==='Bearer fixture-secret';res.writeHead(200,{'Content-Type':'text/event-stream'});res.end('data: {"choices":[{"delta":{"content":"本地测试服务回复成功"}}]}\n\ndata: {"choices":[{"finish_reason":"stop"}],"usage":{"prompt_tokens":12,"completion_tokens":8}}\n\ndata: [DONE]\n\n');});
+ const server=createServer(async(req,res)=>{let raw='';for await(const c of req)raw+=c;assert.equal(req.url,'/v1/chat/completions');assert.equal(JSON.parse(raw).model,'fixture-model');authenticated=req.headers.authorization==='Bearer fixture-secret';res.writeHead(200,{'Content-Type':'text/event-stream'});res.end('data: {"choices":[{"delta":{"content":"本地测试服务回复成功"}}]}\n\ndata: {"choices":[{"finish_reason":"stop"}],"usage":{"prompt_tokens":12,"completion_tokens":8}}\n\ndata: [DONE]\n\n');});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  try{
-  const connection=await page.evaluate(async url=>window.office.call('connection.save',{name:'测试服务',baseUrl:url,model:'fixture-model',key:'fixture-secret'}),`http://127.0.0.1:${server.address().port}/v1`);assert.equal(connection.ok,true,connection.error);
+  const connection=await page.evaluate(async url=>window.office.call('connection.save',{name:'测试服务',baseUrl:url,model:'fixture-model',key:'fixture-secret'}),`http://127.0.0.1:${server.address().port}/v1/chat/completions`);assert.equal(connection.ok,true,connection.error);
   const result=await page.evaluate(async id=>window.office.call('connection.test',{id}),connection.data);assert.equal(result.ok,true,result.error);assert.equal(authenticated,true);
   snapshot=await page.evaluate(async()=> (await window.office.call('snapshot')).data);assert.equal(JSON.stringify(snapshot).includes('fixture-secret'),false);
   const originalAgent=snapshot.agents[0];
   await page.evaluate(async a=>window.office.call('agent.save',a),{...originalAgent,connectionId:connection.data});
   const direct=await page.evaluate(async payload=>window.office.call('run.start',payload),{projectId:snapshot.projects[0].id,topic:'验证真实接口',mode:'direct',memberId:originalAgent.id,maxCalls:2});assert.equal(direct.ok,true,direct.error);
   await page.waitForFunction(async()=>!(await window.office.call('snapshot')).data.activeRunId);
-  snapshot=await page.evaluate(async()=> (await window.office.call('snapshot')).data);assert.equal(snapshot.messages.at(-1).text,'本地测试服务回复成功');assert.equal(snapshot.messages.at(-1).mock,false);assert.equal(snapshot.usage.inputTokens,12);
+  snapshot=await page.evaluate(async()=> (await window.office.call('snapshot')).data);assert.equal(snapshot.messages.at(-1).text,'本地测试服务回复成功');assert.equal(snapshot.messages.at(-1).mock,false);assert.equal(snapshot.usage.inputTokens,24);
   await page.evaluate(async a=>window.office.call('agent.save',a),originalAgent);
   const sqlite=readFileSync(join(data,'office.sqlite'));assert.equal(sqlite.includes(Buffer.from('fixture-secret')),false);
  }finally{await new Promise(r=>server.close(r));}

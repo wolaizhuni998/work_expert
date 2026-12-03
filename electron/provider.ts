@@ -3,15 +3,18 @@ export class OutputLimitError extends Error {}
 const TOOL_RESPONSE_TIMEOUT = 6 * 60_000;
 import type {Connection} from './domain.js';
 export interface ToolCall {id:string;type:'function';function:{name:string;arguments:string}}
-export interface ChatMessage {role:'system'|'user'|'assistant'|'tool';content:string|null|Array<{type:'text';text:string}|{type:'image_url';image_url:{url:string}}>;tool_call_id?:string;tool_calls?:ToolCall[]}
+export interface ChatMessage {role:'system'|'user'|'assistant'|'tool';content:string|null|Array<{type:'text';text:string}|{type:'image_url';image_url:{url:string}}>;tool_call_id?:string;tool_calls?:ToolCall[];reasoning_content?:string}
 export interface ToolDefinition {type:'function';function:{name:string;description:string;parameters:Record<string,unknown>}}
 export interface Usage {input:number;output:number}
-export async function toolTurn(connection:Connection,key:string,messages:ChatMessage[],tools:ToolDefinition[],signal:AbortSignal):Promise<{text:string;calls:ToolCall[];attachments?:Attachment[];usage?:Usage}>{
- const response=await fetch(`${connection.baseUrl}/chat/completions`,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',...(key?{Authorization:`Bearer ${key}`}:{})},body:JSON.stringify({model:connection.model,messages,tools,tool_choice:'auto',stream:false,...reasoningOptions(connection)}),signal:AbortSignal.any([signal,AbortSignal.timeout(TOOL_RESPONSE_TIMEOUT)])});
- if(!response.ok){await response.body?.cancel();throw new Error(`带工具的模型请求失败（HTTP ${response.status}），请确认模型支持工具调用`);}
- const raw=await response.text();if(raw.length>5_000_000)throw new Error('模型响应过大');const data=JSON.parse(raw);const choice=data.choices?.[0];if(data.error||!choice?.message)throw new Error('模型未返回有效消息');if(choice.finish_reason==='length')throw new OutputLimitError('工具请求达到输出上限');
+export async function toolTurn(connection:Connection,key:string,messages:ChatMessage[],tools:ToolDefinition[],signal:AbortSignal):Promise<{text:string;calls:ToolCall[];continuation?:string;attachments?:Attachment[];usage?:Usage}>{
+ const native = usesAnthropic(connection);
+ const response = await requestModel(connection,key,messages,false,AbortSignal.any([signal,AbortSignal.timeout(TOOL_RESPONSE_TIMEOUT)]),tools);
+ if(!response.ok){throw await modelRequestError(response, true);}
+ const raw=await response.text();if(raw.length>5_000_000)throw new Error('模型响应过大');const data=JSON.parse(raw);const choice=native?anthropicChoice(data):data.choices?.[0];if(data.error||!choice?.message)throw new Error('模型未返回有效消息');if(choice.finish_reason==='length')throw new OutputLimitError('工具请求达到输出上限');
  const calls=choice.message.tool_calls??[];if(!Array.isArray(calls)||calls.length>4)throw new Error('单轮工具调用超过 4 次限制');const ids=new Set<string>();for(const c of calls){if(typeof c.id!=='string'||!c.id||c.id.length>200||ids.has(c.id)||c.type!=='function'||typeof c.function?.name!=='string'||typeof c.function?.arguments!=='string'||c.function.arguments.length>16000)throw new Error('模型返回无效工具调用');ids.add(c.id);}
- return {...extractOutput(choice.message.content,choice.message.images),calls,usage:data.usage?{input:data.usage.prompt_tokens??0,output:data.usage.completion_tokens??0}:undefined};
+ const continuation = connection.model.toLowerCase().startsWith('minimax-') && typeof choice.message.reasoning_content === 'string'
+  ? choice.message.reasoning_content : undefined;
+ return {...extractOutput(choice.message.content,choice.message.images),calls,continuation,usage:readUsage(data.usage,native)};
 }
 export async function* decodeSSE(body:ReadableStream<Uint8Array>,onChunk?:()=>void):AsyncGenerator<unknown>{
  const reader=body.getReader(),decoder=new TextDecoder();let buffer='',data:string[]=[];
@@ -30,14 +33,38 @@ export async function generate(connection:Connection,key:string,messages:ChatMes
  };
  resetTimeout(180_000,'模型在 3 分钟内未响应');
  try{
-  const response=await fetch(`${connection.baseUrl}/chat/completions`,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',...(key?{Authorization:`Bearer ${key}`}:{})},body:JSON.stringify({model:connection.model,messages,stream:true,...reasoningOptions(connection)}),signal:combined});
-  if(!response.ok){await response.body?.cancel();throw new Error(response.status===401?'认证失败，请检查 API Key':response.status===429?'服务限流，请稍后重试':`API 请求失败（HTTP ${response.status}），请检查地址和模型`);}
+  const native = usesAnthropic(connection);
+  const response = await requestModel(connection,key,messages,true,combined);
+  if (!response.ok) throw await modelRequestError(response);
   if(!response.body)throw new Error('API 返回空响应');
   resetTimeout(180_000,'模型在 3 分钟内未返回响应内容');
-  let usage:Usage|undefined,finished=false,hasText=false;
-  if(response.headers.get('content-type')?.includes('application/json')){const data=await response.json() as any;if(data.error)throw new Error('模型服务返回错误');const output=extractOutput(data.choices?.[0]?.message?.content,data.choices?.[0]?.message?.images);const content=output.text;if(!content&&!output.attachments.length)throw new Error('API 返回了不支持的消息格式');onText(content);onAttachments?.(output.attachments);if(data.choices?.[0]?.finish_reason==='length')throw new OutputLimitError(outputLimitMessage(Boolean(content.trim())));return data.usage?{input:data.usage.prompt_tokens??0,output:data.usage.completion_tokens??0}:undefined;}
-  for await(const raw of decodeSSE(response.body,()=>resetTimeout(90_000,'模型连续 90 秒未返回数据'))){if(signal.aborted)throw new DOMException('已取消','AbortError');const data=raw as any;if(data.error)throw new Error('模型服务返回错误');if(data.done){finished=true;break;}const choice=data.choices?.[0];if(choice?.delta?.tool_calls)throw new Error('当前版本不执行模型工具调用');const output=extractOutput(choice?.delta?.content,choice?.delta?.images);if(output.attachments.length)onAttachments?.(output.attachments);if(output.text){hasText ||= Boolean(output.text.trim());onText(output.text);}if(data.usage)usage={input:data.usage.prompt_tokens??0,output:data.usage.completion_tokens??0};if(choice?.finish_reason){finished=true;if(choice.finish_reason==='length')throw new OutputLimitError(outputLimitMessage(hasText));}}
-  if(!finished)throw new Error('连接提前结束，已保留部分回复');return usage;
+  let usage:Usage|undefined,finished=false,hasText=false,hasAttachments=false;
+  if (response.headers.get('content-type')?.includes('application/json')) {
+   const data = await response.json();
+   if (data.error) throw new Error('模型服务返回错误');
+   const choice = native ? anthropicChoice(data) : data.choices?.[0];
+   const output = extractOutput(choice?.message?.content,choice?.message?.images);
+   if (output.text) onText(output.text);
+   if (output.attachments.length) onAttachments?.(output.attachments);
+   if (choice?.finish_reason==='length') throw new OutputLimitError(outputLimitMessage(Boolean(output.text.trim())));
+   if (!output.text.trim() && !output.attachments.length) throw new Error('API 未返回正文或附件');
+   return readUsage(data.usage,native);
+  }
+  for await(const raw of decodeSSE(response.body,()=>resetTimeout(90_000,'模型连续 90 秒未返回数据'))){if(signal.aborted)throw new DOMException('已取消','AbortError');const data=raw as any;if(data.error)throw new Error('模型服务返回错误');if(native){
+    if(data.type==='message_start')usage=readUsage(data.message?.usage,true);
+    if(data.type==='message_delta'){
+     if(data.usage)usage={input:data.usage.input_tokens??usage?.input??0,output:data.usage.output_tokens??usage?.output??0};
+     if(data.delta?.stop_reason==='max_tokens')throw new OutputLimitError(outputLimitMessage(hasText));
+    }
+    const text=data.type==='content_block_delta'&&data.delta?.type==='text_delta'?data.delta.text:
+     data.type==='content_block_start'&&data.content_block?.type==='text'?data.content_block.text:undefined;
+    if(typeof text==='string'&&text){hasText ||= Boolean(text.trim());onText(text);}
+    if(data.type==='message_stop'){finished=true;break;}
+    continue;
+   }if(data.done){finished=true;break;}const choice=data.choices?.[0];if(choice?.delta?.tool_calls)throw new Error('当前版本不执行模型工具调用');const output=extractOutput(choice?.delta?.content,choice?.delta?.images);if(output.attachments.length){hasAttachments=true;onAttachments?.(output.attachments);}if(output.text){hasText ||= Boolean(output.text.trim());onText(output.text);}if(data.usage)usage={input:data.usage.prompt_tokens??0,output:data.usage.completion_tokens??0};if(choice?.finish_reason){finished=true;if(choice.finish_reason==='length')throw new OutputLimitError(outputLimitMessage(hasText));}}
+  if (!finished) throw new Error(hasText || hasAttachments ? '连接提前结束，已保留部分回复' : '连接提前结束，模型未返回正文或附件');
+  if (!hasText && !hasAttachments) throw new Error('模型结束了回复，但未返回正文或附件');
+  return usage;
  }catch(error){
   if(combined.aborted)throw combined.reason;
   throw error;
@@ -56,4 +83,111 @@ function reasoningOptions(connection: Connection) {
  return usesGlm53 && usesQianwen
   ? {reasoning_effort: 'low'}
   : {};
+}
+
+
+function chatEndpoint(baseUrl: string): string {
+ const endpoint = new URL(baseUrl);
+ const path = endpoint.pathname.replace(/\/+$/, '');
+ endpoint.pathname = path.endsWith('/chat/completions')
+  ? path
+  : path + '/chat/completions';
+ return endpoint.href;
+}
+
+async function modelRequestError(response: Response, withTools = false): Promise<Error> {
+ await response.body?.cancel().catch(() => {});
+ switch (response.status) {
+  case 401: return new Error('认证失败（HTTP 401），请检查 API Key');
+  case 403: return new Error('访问被拒绝（HTTP 403），请检查账号和模型权限');
+  case 404: return new Error('接口或模型不存在（HTTP 404），请检查 API 地址和模型 ID');
+  case 429: return new Error('服务限流或额度不足（HTTP 429），请检查额度或稍后重试');
+  default: return new Error(withTools
+   ? `带工具的模型请求失败（HTTP ${response.status}），请检查模型的工具调用支持`
+   : `API 请求失败（HTTP ${response.status}），请检查地址和模型`);
+ }
+}
+
+
+function usesAnthropic(connection: Connection): boolean {
+ const url = new URL(connection.baseUrl);
+ const path = url.pathname.replace(/\/+$/, '');
+ return path.endsWith('/v1/messages') ||
+  (url.hostname === 'api.anthropic.com' && ['', '/v1'].includes(path));
+}
+
+function requestModel(connection: Connection, key: string, messages: ChatMessage[], stream: boolean, signal: AbortSignal, tools?: ToolDefinition[]) {
+ const native = usesAnthropic(connection);
+ const endpoint = new URL(native ? connection.baseUrl : chatEndpoint(connection.baseUrl));
+ if (native) {
+  if (!key) throw new Error('Anthropic Messages API 需要 API Key');
+  const path = endpoint.pathname.replace(/\/+$/, '');
+  endpoint.pathname = path.endsWith('/v1/messages') ? path : (path || '/v1') + '/messages';
+ }
+ const auth: Record<string,string> = native
+  ? {'x-api-key':key,'anthropic-version':'2023-06-01'}
+  : key ? {Authorization:`Bearer ${key}`} : {};
+ const body = native ? {
+  model:connection.model, stream, max_tokens:8192,
+  system:messages.filter(message=>message.role==='system').map(message=>message.content).join('\n\n'),
+  messages:anthropicMessages(messages),
+  ...(tools?.length ? {tools:tools.map(({function:tool})=>({name:tool.name,description:tool.description,input_schema:tool.parameters}))} : {}),
+ } : {
+  model:connection.model,messages,stream,...reasoningOptions(connection),
+  ...(tools ? {tools,tool_choice:'auto'} : {}),
+ };
+ return fetch(endpoint.href,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',...auth},body:JSON.stringify(body),signal});
+}
+
+function anthropicMessages(messages: ChatMessage[]) {
+ const converted: {role:'user'|'assistant';content:object[]}[] = [];
+ for (const message of messages) {
+  if (message.role==='system') continue;
+  const role = message.role==='assistant' ? 'assistant' : 'user';
+  const content: object[] = [];
+  if (message.role==='tool') {
+   content.push({type:'tool_result',tool_use_id:message.tool_call_id,content:message.content??''});
+  } else {
+   if (typeof message.content==='string' && message.content) content.push({type:'text',text:message.content});
+   if (Array.isArray(message.content)) {
+    for (const part of message.content) {
+     if (part.type==='text') {
+      if (part.text) content.push(part);
+      continue;
+     }
+     const image = /^data:(image\/(?:jpeg|png|gif|webp));base64,(.+)$/.exec(part.image_url.url);
+     if (!image) throw new Error('Anthropic 图片输入需要受支持的本地图片');
+     content.push({type:'image',source:{type:'base64',media_type:image[1],data:image[2]}});
+    }
+   }
+   for (const call of message.tool_calls??[]) {
+    content.push({type:'tool_use',id:call.id,name:call.function.name,input:JSON.parse(call.function.arguments)});
+   }
+  }
+  if (!content.length) continue;
+  const last = converted.at(-1);
+  if (last?.role===role) last.content.push(...content);
+  else converted.push({role,content});
+ }
+ return converted;
+}
+
+function anthropicChoice(data: any) {
+ if (!Array.isArray(data.content)) return undefined;
+ return {
+  finish_reason:data.stop_reason==='max_tokens'?'length':data.stop_reason,
+  message:{
+   content:data.content.filter((block:any)=>block?.type==='text'&&typeof block.text==='string').map((block:any)=>block.text).join(''),
+   tool_calls:data.content.filter((block:any)=>block?.type==='tool_use').map((block:any)=>({
+    id:block.id,type:'function',function:{name:block.name,arguments:JSON.stringify(block.input)},
+   })),
+   images:undefined,
+  },
+ };
+}
+
+function readUsage(usage: any, native: boolean): Usage|undefined {
+ if (!usage) return undefined;
+ return native ? {input:usage.input_tokens??0,output:usage.output_tokens??0}
+  : {input:usage.prompt_tokens??0,output:usage.completion_tokens??0};
 }

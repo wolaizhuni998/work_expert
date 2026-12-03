@@ -1,6 +1,6 @@
 {
   "name": "ai-office",
-  "version": "1.3.2",
+  "version": "1.9.1",
   "private": true,
   "type": "module",
   "description": "Local multi-agent project office",
