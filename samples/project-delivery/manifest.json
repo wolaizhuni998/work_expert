@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "id": "local.project-delivery",
+  "name": "项目交付技能包",
+  "version": "1.0.0",
+  "description": "需求拆解、代码审查、测试验收和交付接手。",
+  "skills": [
+    "requirements/SKILL.md",
+    "review/SKILL.md",
+    "acceptance/SKILL.md",
+    "handoff/SKILL.md"
+  ],
+  "mcpServers": []
+}

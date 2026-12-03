@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-main/
+release/
+test-results/
+*.log
+.packaging/
+
+release-*/
+.env
+.env.*

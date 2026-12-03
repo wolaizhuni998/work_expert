@@ -1,0 +1,6 @@
+{
+ "formatVersion":1,"id":"local.office-helper","name":"办公小助手","version":"1.0.0",
+ "description":"演示插件：清晰表达 Skill + 两个无文件读写的本地 MCP 工具。",
+ "skills":["clear-writing/SKILL.md"],
+ "mcpServers":[{"name":"办公小工具","transport":"stdio","command":"node","args":["${pluginDir}/server.mjs"],"cwd":"${pluginDir}"}]
+}
