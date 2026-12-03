@@ -275,6 +275,24 @@ async function handle(action:string,raw:unknown){
    engine.commit();
    return true;
   }
+  case 'project.repository.save': {
+   const project=find(s.projects,p.projectId);
+   if(p.url==='')delete project.repositoryUrl;
+   else {
+    const url=new URL(str(p.url,'项目链接',500));
+    if(url.protocol!=='https:'||url.username||url.password)throw new Error('请输入不含凭据的 HTTPS 项目链接');
+    project.repositoryUrl=url.href;
+   }
+   engine.commit();
+   return true;
+  }
+  case 'project.repository.open': {
+   const project=find(s.projects,p.projectId);
+   const url=new URL(project.repositoryUrl??'');
+   if(url.protocol!=='https:'||url.username||url.password)throw new Error('项目链接无效');
+   await shell.openExternal(url.href);
+   return true;
+  }
   case 'attachment.open': {
    const message=find(s.messages,p.messageId);
    const attachment=message.attachments?.[Number(p.index)];

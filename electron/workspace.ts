@@ -1,10 +1,20 @@
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 import type {AcceptanceCheck,AcceptanceResult} from './domain.js';
 import { lstatSync, readFileSync, realpathSync, writeFileSync, renameSync, unlinkSync, readdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join, relative, isAbsolute } from 'node:path';
 
 const pathSchema = { type: 'string', minLength: 1, maxLength: 500 };
+const projectScripts = ['build','test','package'] as const;
+
 export const workspaceTools = [
+ {
+  alias:'workspace_run_script',serverId:'local-workspace',policy:'ask' as const,
+  tool:{name:'run_script',description:'在绑定的 Windows 项目目录中通过 CMD 执行 package.json 已定义的 npm build、test 或 package 脚本。每次需用户批准，返回实际退出结果及输出。',inputSchema:{
+   type:'object',properties:{script:{type:'string',enum:[...projectScripts]}},required:['script'],additionalProperties:false,
+  }},
+ },
  {
   alias: 'workspace_read_text', serverId: 'local-workspace', policy: 'ask' as const,
   tool: { name: 'read_text', description: '读取用户选定项目目录中的相对路径文本文件。', inputSchema: { type: 'object', properties: { path: pathSchema }, required: ['path'], additionalProperties: false } },
@@ -102,4 +112,25 @@ export function checkWorkspace(directory:string,checks:AcceptanceCheck[]):Accept
    return {check,ok:false,detail:error instanceof Error?error.message:'检查失败'};
   }
  });
+}
+
+
+export async function runProjectScript(directory:string,script:unknown,signal:AbortSignal){
+ const selected=projectScripts.find(name=>name===script);
+ if(!selected)throw new Error('不支持该项目脚本');
+ const root=realpathSync(directory);
+ const manifest=JSON.parse(readFileSync(workspacePath(root,'package.json'),'utf8'));
+ if(typeof manifest.scripts?.[selected]!=='string')throw new Error('项目未定义 npm '+selected+' 脚本');
+ signal.throwIfAborted();
+ try {
+  const {stdout,stderr}=await promisify(execFile)('cmd.exe',['/d','/c','npm','run',selected],{
+   cwd:root,signal,timeout:300_000,maxBuffer:2_000_000,windowsHide:true,
+  });
+  return ('退出码 0：npm run '+selected+'\n'+stdout+'\n'+stderr).slice(-12000);
+ } catch(error){
+  signal.throwIfAborted();
+  const failure=error as {code?:number|string;stdout?:string;stderr?:string};
+  throw new Error('脚本未完成，退出状态 '+(failure.code??'超时或中断')+'\n'+
+   ((failure.stdout??'')+'\n'+(failure.stderr??'')).slice(-10000));
+ }
 }

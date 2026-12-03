@@ -1,4 +1,4 @@
-import {workspaceTools, runWorkspaceTool, workspaceContents, changeWorkspaceFile} from './workspace.js';
+import {workspaceTools, runProjectScript, runWorkspaceTool, workspaceContents, changeWorkspaceFile} from './workspace.js';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -89,7 +89,7 @@ export class Capabilities {
    const mode=project?.permission??'partial';
    const change=activity.change;
    const important=change&&(/(?:^|[\\/])(?:\.env[^\\/]*|[^\\/]*(?:secret|credential|lockfile|migration|auth)[^\\/]*|package(?:-lock)?\.json|Dockerfile|\.github|\.npmrc)(?:$|[\\/])/i.test(change.path)||Math.abs(change.after.length-(change.before?.length??0))>12000);
-   const managed=!!directory&&mode!=='partial'&&(mode==='full'||!important);
+   const managed=entry.tool.name!=='run_script'&&!!directory&&mode!=='partial'&&(mode==='full'||!important);
    if(managed)activity.status='running';
    this.commit();
    if(managed&&change){
@@ -111,6 +111,8 @@ export class Capabilities {
      if(owner&&owner.agentId!==agentId)throw new Error('本轮已有其他成员负责此文件，请提交审查意见');
      changeWorkspaceFile(change.directory,change.path,change.before,change.after);
      activity.result='已写入 '+change.path;
+    }else if(entry.tool.name==='run_script'){
+     activity.result=await runProjectScript(directory!,args.script,signal);
     }else activity.result=runWorkspaceTool(directory!,entry.tool.name,args);
     activity.status='completed';
     return activity.result;
