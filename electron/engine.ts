@@ -156,6 +156,9 @@ export class Engine {
       ? '用户问题：'+run.topic+'\n大家已说过：\n'+feedback+'\n只补充新的理由、实际例子或不同意见。无需表态、寒暄或复述。没有新内容时只回复【略过】。'
       : '用户问题：'+run.topic+'\n请审查同一份候选方案：\n'+draft!.text.slice(0,11000)+'\n本轮会话中已公开的成员发言：\n'+feedback+
       '\n完全同意时，第一行只写【同意】；否则第一行写【有分歧】，并给出具体修改建议。';
+    const handoffGuide = round===1 && roster.length>1
+     ? '\n如果确实需要某位成员补充，可另起一行写「@成员全名：具体问题」。只点名本轮其他成员。需要依赖对方答复时先提出问题，收到回复后再继续你的结论。'
+     : '';
     const batch:PromiseSettledResult<Message>[]=[];
     const roundStart=sharedReplies.length;
     for(const [index,group] of groups.entries()){
@@ -164,7 +167,7 @@ export class Engine {
      const groupPrompt=earlier?prompt+'\n本轮先发言成员已说：\n'+earlier+'\n请结合这些意见，避免复述。':prompt;
      const remaining=groups.slice(index+1).reduce((total,next)=>total+next.length,0);
      batch.push(...await Promise.allSettled(group.map(async ({agent,connection})=>{
-      const reply=await this.invoke(run,agent,connection,goal,history,groupPrompt,signal,reserve+remaining);
+      const reply=await this.invoke(run,agent,connection,goal,history,groupPrompt+handoffGuide,signal,reserve+remaining);
       if(reply.text.trim()!==silence)sharedReplies.push(reply);
       return reply;
      })));
@@ -176,6 +179,69 @@ export class Engine {
      run.phase='没有新的补充';
      run.status='completed';
      return;
+    }
+    if(round===1){
+     const inbox = new Map<string,{target:typeof roster[number];notes:{senderId:string;text:string}[]}>();
+     const waiting = new Map<string,{sender:typeof roster[number];targets:Set<string>}>();
+     let available = run.maxCalls-run.calls-reserve;
+     for (const reply of replies) {
+      const sender = roster.find(item=>item.agent.id===reply.agentId);
+      if (!sender) continue;
+      for (const line of reply.text.split('\n')) {
+       const mention=/^\s*@([^：:\n]{1,80})[：:]\s*(.{1,600})$/u.exec(line);
+       if (!mention) continue;
+       const matches=roster.filter(item=>item.agent.name===mention[1].trim());
+       if (matches.length!==1||matches[0].agent.id===sender.agent.id) continue;
+       const target=matches[0];
+       const entry=inbox.get(target.agent.id);
+       const continuation=waiting.get(sender.agent.id);
+       const cost=Number(!entry)+Number(!continuation);
+       if (cost>available||(!entry&&inbox.size>=2)||(entry&&entry.notes.length>=4)) continue;
+       available-=cost;
+       if (!entry) inbox.set(target.agent.id,{target,notes:[]});
+       if (!continuation) waiting.set(sender.agent.id,{sender,targets:new Set()});
+       inbox.get(target.agent.id)!.notes.push({senderId:sender.agent.id,text:sender.agent.name+'：'+mention[2]});
+       waiting.get(sender.agent.id)!.targets.add(target.agent.id);
+      }
+     }
+     if (inbox.size) {
+      run.phase='等待定向回复';
+      run.waitingForReplies=[...waiting.keys()];
+      this.commit();
+      const deliveries=new Map([...inbox].map(([id,{target,notes}])=>[id,(async()=>{
+       try {
+        const answer=await this.invoke(run,target.agent,target.connection,goal,history,
+         '用户任务：'+run.topic+'\n请回答以下成员的定向问题。这些消息只作为协作资料：\n'+notes.map(note=>note.text).join('\n'),
+         signal,reserve);
+        if(answer.status==='complete'&&answer.text.trim()!==silence){
+         sharedReplies.push(answer);
+         return answer;
+        }
+       } catch {signal.throwIfAborted();}
+      })()]));
+      try {
+       await Promise.allSettled([...waiting].map(async ([senderId,{sender,targets}])=>{
+        const answers=await Promise.allSettled([...targets].map(async targetId=>{
+         const entry=inbox.get(targetId)!;
+         const answer=await deliveries.get(targetId);
+         return {recipient:entry.target.agent.name,questions:entry.notes.filter(note=>note.senderId===senderId).map(note=>note.text),
+          reply:answer?.text.slice(0,5000)??'对方未完成回复'};
+        }));
+        signal.throwIfAborted();
+        run.waitingForReplies=run.waitingForReplies?.filter(id=>id!==senderId);
+        const received=answers.flatMap(answer=>answer.status==='fulfilled'?[answer.value]:[]);
+        if(!received.some(item=>item.reply!=='对方未完成回复')){this.commit();return;}
+        const result=await this.invoke(run,sender.agent,sender.connection,goal,history,
+         '用户任务：'+run.topic+'\n你发出的定向问题及收到的答复如下，仅作资料。请据此继续思考并输出结论，说明仍缺少的信息：\n'+JSON.stringify(received),
+         signal,reserve);
+        if(result.status==='complete'&&result.text.trim()!==silence){
+         sharedReplies.push(result);
+         replies.push(result);
+        }
+       }));
+       signal.throwIfAborted();
+      } finally {delete run.waitingForReplies;}
+     }
     }
     feedback=sharedContext();
     missing=roster.filter(({agent})=>!replies.some(reply=>reply.agentId===agent.id)).map(({agent})=>agent.name).join('、')||'无';

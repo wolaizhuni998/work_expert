@@ -264,3 +264,35 @@ test('Anthropic Messages adapts streaming, image input and tool round trips', as
   global.fetch = original;
  }
 });
+
+test('directed reply resumes its sender after the recipient answers', async()=>{
+ const store=new Store(':memory:');
+ try {
+  const engine=new Engine(store,async()=>'',()=>{});
+  const [sender,recipient]=store.state.agents;
+  const project=store.state.projects[0];
+  store.state.members[project.id]=[sender.id,recipient.id];
+  let recipientAnswered=false,senderResumed=false;
+  engine.invoke=async(run,agent,connection,goal,history,prompt)=>{
+   run.calls++;
+   let text='初步意见';
+   if(prompt.includes('请回答以下成员')){
+    assert.equal(agent.id,recipient.id);
+    assert.deepEqual(run.waitingForReplies,[sender.id]);
+    recipientAnswered=true;
+    text='可以使用本地缓存';
+   }else if(prompt.includes('你发出的定向问题')){
+    assert.equal(agent.id,sender.id);
+    assert.ok(recipientAnswered);
+    assert.match(prompt,/可以使用本地缓存/);
+    senderResumed=true;
+    text='根据回复采用本地缓存';
+   }else if(agent.id===sender.id)text='@'+recipient.name+'：可用什么存储？';
+   return {agentId:agent.id,name:agent.name,text,status:'complete'};
+  };
+  engine.start(project.id,'讨论存储方案','chat',undefined,5);
+  await engine.active.promise;
+  assert.ok(senderResumed);
+  assert.equal(store.state.runs.at(-1).waitingForReplies,undefined);
+ }finally{store.close();}
+});

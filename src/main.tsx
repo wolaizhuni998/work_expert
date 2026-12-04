@@ -117,7 +117,7 @@ function App({account,onAccount}:{account:AccountStatus;onAccount:(next:AccountS
     })()}
     {run?.status==='running'&&run.participants&&<section className="round-progress" aria-label="参与成员进度">{[...run.participants].sort((a,b)=>a.group-b.group).map(p=>{
      const pending=state.toolActivities.some(a=>a.runId===run.id&&a.agentId===p.agentId&&a.status==='pending');
-     return <span key={p.agentId}>第 {p.group} 组 · {state.agents.find(a=>a.id===p.agentId)?.name} · {pending?'等审批':{waiting:'等待',streaming:'生成中',complete:'已完成',skipped:'略过',failed:'失败'}[p.status]}</span>;
+     return <span key={p.agentId}>第 {p.group} 组 · {state.agents.find(a=>a.id===p.agentId)?.name} · {pending?'等审批':run.waitingForReplies?.includes(p.agentId)?'等成员回复':{waiting:'等待',streaming:'生成中',complete:'已完成',skipped:'略过',failed:'失败'}[p.status]}</span>;
     })}</section>}
     {run&&project?.workspace&&!!project.acceptanceChecks?.length&&<section className="delivery-summary" aria-label="项目验收">
      <h3>项目验收</h3>
@@ -309,7 +309,25 @@ function ModalForm({modal,state,projectId,close,save}:{modal:Modal;state:Snapsho
  field('model').value='MiniMax-M4';
  field('key').value='';
  field('key').focus();
-}}>填入 MiniMax 中国区配置</button>}<label>连接名称<input name="name" required maxLength={80} autoFocus defaultValue={modal.connection?.name} placeholder="我的模型服务"/></label><label>API Base URL<input name="baseUrl" required defaultValue={modal.connection?.baseUrl} placeholder="https://你的服务地址/v1"/></label><datalist id="model-presets"><option value="MiniMax-M4"/><option value="MiniMax-M3.1-Flash"/></datalist><label>模型 ID<input list="model-presets" name="model" required maxLength={150} defaultValue={modal.connection?.model} placeholder="供应商提供的模型标识"/></label><label>API Key<input name="key" type="password" autoComplete="off" placeholder={modal.connection?.hasKey?'留空保留已保存密钥':'本地无鉴权服务可留空'}/></label><p className="form-note">支持 Chat Completions 和 Anthropic Messages。Claude 原生接口可填写 https://api.anthropic.com/v1。保存后点击“测试连接”，该操作会产生一次真实请求。</p></>}
+}}>填入 MiniMax 中国区配置</button>} {!modal.connection&&<button type="button" onClick={event=>{
+ const form=event.currentTarget.form;
+ if(!form)return;
+ const field=(name:string)=>form.elements.namedItem(name) as HTMLInputElement;
+ field('name').value='OpenAI GPT';
+ field('baseUrl').value='https://api.openai.com/v1';
+ field('model').value='';
+ field('key').value='';
+ field('model').focus();
+ }}>填入 OpenAI GPT 配置</button>} {!modal.connection&&<button type="button" onClick={event=>{
+ const form=event.currentTarget.form;
+ if(!form)return;
+ const field=(name:string)=>form.elements.namedItem(name) as HTMLInputElement;
+ field('name').value='Google Gemini';
+ field('baseUrl').value='https://generativelanguage.googleapis.com/v1beta/openai';
+ field('model').value='gemini-4-hydrogen';
+ field('key').value='';
+ field('key').focus();
+ }}>填入 Google Gemini 配置</button>}<label>连接名称<input name="name" required maxLength={80} autoFocus defaultValue={modal.connection?.name} placeholder="我的模型服务"/></label><label>API Base URL<input name="baseUrl" required defaultValue={modal.connection?.baseUrl} placeholder="https://你的服务地址/v1"/></label><datalist id="model-presets"><option value="MiniMax-M4"/><option value="MiniMax-M3.1-Flash"/></datalist><label>模型 ID<input list="model-presets" name="model" required maxLength={150} defaultValue={modal.connection?.model} placeholder="供应商提供的模型标识"/></label><label>API Key<input name="key" type="password" autoComplete="off" placeholder={modal.connection?.hasKey?'留空保留已保存密钥':'本地无鉴权服务可留空'}/></label><p className="form-note">支持 Chat Completions 和 Anthropic Messages。Claude 原生接口可填写 https://api.anthropic.com/v1。保存后点击“测试连接”，该操作会产生一次真实请求。</p></>}
  {modal.type==='members'&&<><p className="form-note">最多选择 6 位。同序号并行，序号较小的组先发言。</p>{state.agents.map(a=><div className="checkbox-row" key={a.id}><label><input type="checkbox" name="memberIds" value={a.id} defaultChecked={state.members[projectId]?.includes(a.id)}/> {a.name}</label><select name={'order:'+a.id} aria-label={a.name+'的发言顺序'} defaultValue={state.projects.find(p=>p.id===projectId)?.speakingOrder?.[a.id]??1}>{[1,2,3,4,5,6].map(position=><option key={position} value={position}>第 {position} 组</option>)}</select></div>)}</>}
  {modal.type==='task'&&<><label>任务标题<input name="title" required maxLength={160} autoFocus defaultValue={modal.task?.title} disabled={!!modal.task} placeholder="明确一个可交付的目标"/></label>{!modal.task&&<label>负责人<select name="ownerId"><option value="">暂不分配</option>{state.agents.filter(a=>state.members[projectId]?.includes(a.id)).map(a=><option key={a.id} value={a.id}>{a.name} · {a.role}</option>)}</select></label>}<label>交付物 / 验收说明<textarea className="artifact-input" name="artifact" maxLength={50000} defaultValue={modal.task?.artifact??modal.artifact} placeholder="保存具体成果，并说明如何验收。" readOnly={modal.task?.status==='done'}/></label>{modal.task&&<label>状态<select name="status" defaultValue={modal.task.status}>{({todo:['todo','doing'],doing:['doing','review'],review:['review','doing','done'],done:['done']}[modal.task.status]).map(s=><option key={s} value={s}>{{todo:'待开始',doing:'进行中',review:'待验收',done:'已完成'}[s]}</option>)}</select></label>}<p className="form-note">任务负责人用于分工记录；本版不会自动执行任务。提交验收前需保存交付物。</p></>}
  {error&&<div className="form-error" role="alert">{error}</div>}<div className="modal-actions"><button type="button" onClick={close}>取消</button><button className="primary" disabled={pending} type="submit">{pending?'保存中…':'保存'}</button></div></form></section></div>;
