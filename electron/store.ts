@@ -1,3 +1,4 @@
+import {recordProgress} from './progress.js'
 import {DatabaseSync} from 'node:sqlite';
 import {initialState,type State} from './domain.js';
 import {emptyExtensions} from './capability-types.js';
@@ -37,7 +38,13 @@ export class Store {
   this.state=next;
   try{this.recoverInterrupted();this.save();}catch(error){this.state=previous;throw error;}
  }
- save(){this.state.revision++;this.db.prepare('INSERT INTO app_state VALUES(1,1,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(JSON.stringify(this.state));}
+ save(){
+  const latest=this.state.runs.at(-1)
+  if(latest)recordProgress(this.state,latest)
+  for(const run of this.state.runs){
+   if(run!==latest&&run.timeline&&run.status==='interrupted'&&!run.timeline.some(event=>event.key==='end'))recordProgress(this.state,run)
+  }
+  this.state.revision++;this.db.prepare('INSERT INTO app_state VALUES(1,1,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(JSON.stringify(this.state));}
  secret(id:string){const row=this.db.prepare('SELECT encrypted FROM secrets WHERE id=?').get(id) as {encrypted:Uint8Array}|undefined;return row?Buffer.from(row.encrypted):undefined;}
  setSecret(id:string,value:Buffer){this.db.prepare('INSERT INTO secrets VALUES(?,?) ON CONFLICT(id) DO UPDATE SET encrypted=excluded.encrypted').run(id,value);}
  close(){this.save();this.db.close();}

@@ -46,6 +46,17 @@ export function AccountGate({children}:{children:(account:AccountStatus,onAccoun
  if(account.registered&&!account.signedIn)return <main className="account-screen"><section className="account-card">
   <h1>登录 AI Office</h1><p>登录此电脑上的工作区。</p><AccountForm register={false} onAccount={setAccount}/>
  </section></main>;
+ if(account.signedIn&&account.profile){
+  const key='welcome.'+account.profile.username+'.'+account.profile.createdAt
+  if(!localStorage.getItem(key))return <main className="account-screen"><section className="account-card">
+   <small>AI OFFICE　 /　 初次见面</small>
+   <h1>欢迎，{account.profile.displayName}</h1>
+   <p>从一个会话开始，邀请伙伴一起讨论或开发。</p>
+   <h3>在电脑上创作</h3><p>打开顶部「美术」，调整模型部件或绘制界面。作品保存在当前项目，可以随时继续编辑。</p>
+   <p>需要伙伴帮忙时，切换到执行任务，告诉它你想做什么。</p>
+   <button className="primary" onClick={()=>{localStorage.setItem(key,'1');setAccount({...account})}}>进入工作区 →</button>
+  </section></main>
+ }
  return children(account,setAccount);
 }
 

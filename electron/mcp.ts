@@ -64,7 +64,7 @@ export class Capabilities {
   change.undone=true;
   this.commit();
  }
- async execute(runId:string,projectId:string,agentId:string,entry:ExposedTool,args:Record<string,unknown>,signal:AbortSignal,reserve=0,onWindowImage?:(url:string)=>void){
+ async execute(runId:string,projectId:string,agentId:string,entry:ExposedTool,args:Record<string,unknown>,signal:AbortSignal,reserve=0,onWindowImage?:(url:string)=>void,messageId?:string){
   signal.throwIfAborted();
   const local=entry.serverId==='local-workspace';
   const scope=()=>{
@@ -78,11 +78,20 @@ export class Capabilities {
   const policy=desktop?'ask':grantedPolicy;
   const fingerprint=JSON.stringify(scope());
   const validity=new AjvJsonSchemaValidator().getValidator(entry.tool.inputSchema)(args);if(!validity.valid)throw new Error('模型提供的工具参数不符合工具定义');
-  const activity:ToolActivity={id:id(),runId,projectId,agentId,serverId:entry.serverId,serverName:scope().name,toolName:entry.tool.name,arguments:structuredClone(args),status:policy==='ask'?'pending':'running',createdAt:now()};this.store.state.toolActivities.push(activity);
+  const activity:ToolActivity={messageId,id:id(),runId,projectId,agentId,serverId:entry.serverId,serverName:scope().name,toolName:entry.tool.name,arguments:structuredClone(args),status:policy==='ask'?'pending':'running',createdAt:now()};this.store.state.toolActivities.push(activity);
   const directory=local?this.store.state.projects.find(p=>p.id===projectId)!.workspace!:undefined;
   try{
    if(directory&&entry.tool.name==='write_text'){
     const path=String(args.path);
+    const normalized=path.replaceAll('\\','/').toLowerCase()
+    const conflict=this.store.state.toolActivities.find(other=>
+     other.runId===runId&&other.projectId===projectId&&other.agentId!==agentId&&
+     ['pending','running','completed'].includes(other.status)&&other.change&&!other.change.undone&&
+     other.change.path.replaceAll('\\','/').toLowerCase()===normalized)
+    if(conflict){
+     const owner=this.store.state.agents.find(agent=>agent.id===conflict.agentId)
+     throw Error(path+' 已由 '+(owner?.name??'其他成员')+' 负责，请将修改建议发给负责人')
+    }
     activity.change={directory,path,before:workspaceContents(directory,path),after:String(args.content)};
    }
    const project=this.store.state.projects.find(p=>p.id===projectId);

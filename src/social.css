@@ -435,3 +435,225 @@
 .flow-preview {padding:0 12px 12px 47px}
 .flow-preview p {margin:5px 0 8px;line-height:1.55}
 .social-app .flow-preview button {padding:4px 8px;border-radius:5px;font-size:12px}
+
+/* Frosted surfaces share a soft highlight and a restrained cool tint. */
+.social-app {
+ --glass-fill: linear-gradient(150deg, rgba(255,255,255,.82), rgba(245,250,252,.58));
+ --glass-line: rgba(96,125,143,.19);
+ --glass-highlight: inset 0 1px 0 rgba(255,255,255,.94);
+ --glass-shadow: 0 8px 28px rgba(29,56,72,.10);
+ background:
+  radial-gradient(ellipse at 80% 8%, #dbe9f5 0, transparent 55%),
+  radial-gradient(ellipse at 21% 98%, #d9ebe5 0, transparent 53%),
+  #f4f6f8;
+}
+.social-app .main,
+.social-app .chat-content,
+.social-app .chat-scroll,
+.social-app .chat-content .composer-wrap,
+.social-app .page-scroll {
+ background:transparent;
+}
+.social-app .rail,
+.social-app .conversation-sidebar,
+.social-app .social-header {
+ background:var(--glass-fill);
+ border-color:var(--glass-line);
+ box-shadow:var(--glass-highlight);
+ backdrop-filter:blur(18px) saturate(125%);
+}
+.social-app .conversation-item.current,
+.social-app .rail .rail-button.selected {
+ background:#dcece8;
+ color:#214d42;
+}
+.social-app .chat-content .composer,
+.social-app .overview,
+.social-app #compose-menu,
+.social-app .modal {
+ background:var(--glass-fill);
+ border-color:var(--glass-line);
+ box-shadow:var(--glass-highlight),var(--glass-shadow);
+ backdrop-filter:blur(24px) saturate(140%);
+}
+.social-app .modal-backdrop {background:rgba(22,38,50,.27);backdrop-filter:blur(5px)}
+.social-app .chat-content .composer:focus-within {
+ border-color:#789c90;
+ box-shadow:var(--glass-highlight),0 4px 18px rgba(32,82,67,.12);
+}
+.social-app .message-bubble {background:#fff}
+.social-app .user-message .message-bubble {background:#def2e8}
+.social-app #compose-menu button,
+.social-app #compose-menu select,
+.social-app #compose-menu .attachment-picker,
+.social-app #compose-menu summary {background:transparent}
+.social-app #compose-menu button:hover,
+.social-app #compose-menu .attachment-picker:hover,
+.social-app #compose-menu summary:hover {background:#e4efed}
+@media(prefers-reduced-transparency:reduce){
+ .social-app {--glass-fill:#f8fafb}
+}
+
+.appearance-settings {margin-bottom:16px}
+.appearance-settings select {margin-left:10px}
+.social-app[data-appearance="lavender"] {
+ background:radial-gradient(ellipse at 80% 0,#e6def5,transparent 65%),#f8f4fb;
+ --glass-fill:linear-gradient(145deg,#ffffffdb,#f2ebfac4);
+}
+.social-app[data-appearance="sand"] {
+ background:radial-gradient(ellipse at 80% 0,#ecdcc1,transparent 65%),#f9f4ea;
+ --glass-fill:linear-gradient(145deg,#fffaf1ef,#f8ead6bd);
+}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) {
+ color-scheme:dark;
+ --surface:#252526;
+ --canvas:#1e1e1e;
+ --raised:#303031;
+ --ink:#e5e5e5;
+ --muted:#b4bbc3;
+ --edge:#424247;
+ --selection:#243e53;
+ --glass-fill:linear-gradient(145deg,#2a2a2cef,#222225dc);
+ --glass-line:var(--edge);
+ --glass-highlight:inset 0 1px 0 #ffffff12;
+ background:var(--canvas);
+ color:var(--ink);
+}
+.social-app[data-appearance="black"] {
+ --surface:#141416;
+ --canvas:#080809;
+ --raised:#1e1e21;
+ --edge:#333339;
+ --glass-fill:linear-gradient(145deg,#1a1a1ded,#0c0c0ee8);
+}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) :is(
+ h1,h2,h3,h4,strong,.flow-entry,.workbench-settings>summary,.chat-title h2,
+ .header-actions>button,.composer textarea,.compose-bar button,.compose-bar select
+) {color:var(--ink)}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) :is(
+ p,small,time,.section-label,.header-members,.message-meta time,.chat-filters button,.rail-button,.menu-caption
+) {color:var(--muted)}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) :is(
+ .message-bubble,.chat-search,.settings-card,.entity-card,.outcome-card,.stat-card,.decision-card,
+ .attachment-drafts span,.message-sources ul,.kanban-column,.task-card,.workbench-settings,.run-summary,.delivery-summary,.flow-attached
+) {background:var(--surface);color:var(--ink);border-color:var(--edge)}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) :is(
+ .user-message .message-bubble,.conversation-item.current,.rail .rail-button.selected,.header-actions>button[aria-pressed="true"],.header-actions>button[aria-expanded="true"]
+) {background:var(--selection);color:var(--ink);border-color:var(--edge)}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) :is(input,select,textarea,button:not(.primary):not(.send)) {
+ color:var(--ink);
+}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) :is(input,select,textarea) {background:var(--surface);border-color:var(--edge)}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) .composer textarea {background:transparent}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) :is(.compose-bar button,.header-actions>button,.member-row,.person-actions button,.new-chat-button):hover {background:var(--raised)}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) #compose-menu :is(button,select,summary,.attachment-picker) {color:var(--ink)}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) #compose-menu :is(button,summary,.attachment-picker):hover {background:var(--raised)}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) .compose-actions .send:disabled {background:var(--raised);color:var(--muted)}
+
+.social-app .body:has(>.project-ide) {display:flex;min-width:0}
+.social-app .body:has(>.project-ide)>.content {flex:1 1 0;min-width:0}
+.project-ide {flex:0 0 clamp(310px,31vw,530px);min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--glass-line);background:var(--glass-fill);backdrop-filter:blur(20px);color:inherit}
+.project-ide>header,.project-ide>nav,.ide-filter {display:flex;align-items:center;gap:6px}
+.project-ide>header {justify-content:space-between;padding:9px 12px}
+.project-ide>nav {padding:0 10px;border-bottom:1px solid var(--glass-line)}
+.social-app .project-ide button {background:transparent;color:inherit;box-shadow:none;border:1px solid transparent;border-radius:4px;padding:5px 8px}
+.social-app .project-ide :is(button:hover,button[aria-pressed="true"]) {background:var(--selection,#e0ece8)}
+.ide-scroll {overflow:auto;min-height:0;padding:12px}
+.ide-scroll h3 {font-size:13px;margin:0 0 8px;overflow-wrap:anywhere}
+.ide-files {list-style:none;padding:0;margin:4px 0 12px;max-height:175px;overflow:auto}
+.social-app .ide-files button {display:block;text-align:left;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:Consolas,monospace}
+.ide-filter input {flex:1;min-width:0}
+.ide-preview pre {margin:0;padding:10px;overflow:auto;max-height:58vh;background:var(--surface,#f3f6f7);border:1px solid var(--glass-line);border-radius:5px;font:12px/1.6 Consolas,monospace;tab-size:4}
+
+/* Keep the content canvas and its controls on the same palette. */
+.social-app[data-appearance="glass"] {
+ --canvas:#f8faf9; --surface:#fff; --ink:#202d29; --muted:#53645e;
+ --edge:#d6dfdb; --raised:#e9efec; --selection:#dfede7; --action:#20654f;
+}
+.social-app[data-appearance="lavender"] {
+ --canvas:#f8f6fc; --surface:#fffcff; --ink:#30273f; --muted:#635875;
+ --edge:#ded7ec; --raised:#eee8f7; --selection:#e6ddf5; --action:#654597;
+}
+.social-app[data-appearance="sand"] {
+ --canvas:#fcf8f1; --surface:#fffdf8; --ink:#392e23; --muted:#695743;
+ --edge:#e6d9c6; --raised:#f3eadc; --selection:#f1dfc6; --action:#805124;
+}
+.social-app[data-appearance="dark"] {--action:#a3d6ff;--on-action:#102b40;--selection:#21425c}
+.social-app[data-appearance="black"] {
+ --canvas:#000; --ink:#f5f6fa; --muted:#bdc3ce; --action:#9de5c9;
+ --on-action:#102b21; --selection:#193c32; --raised:#242629; --edge:#393c42;
+}
+.social-app[data-appearance] .body>.content:not(.chat-content),
+.social-app[data-appearance] .content:has(.flow-directory) {
+ background:var(--canvas);color:var(--ink);
+}
+.social-app[data-appearance] :is(.flow-directory,.flow-directory h1,.flow-entry strong,.flow-directory .flow-entry,.page-heading h1) {
+ color:var(--ink);
+}
+.social-app[data-appearance] .flow-directory :is(.flow-entry small,p,.flow-entry svg:last-child),
+.social-app[data-appearance] .page-heading p {color:var(--muted)}
+.social-app[data-appearance] .flow-directory :is(.flow-group h2,.flow-entry svg:first-child),
+.social-app[data-appearance] button.back-chat:not(.primary):not(.send) {color:var(--action)}
+.social-app[data-appearance] .flow-directory :is(.flow-choice,.flow-group,.flow-group h2,.flow-entry) {
+ border-color:var(--edge);background:transparent;
+}
+.social-app[data-appearance] .flow-directory .flow-choice[open] {background:var(--surface)}
+.social-app[data-appearance] .flow-directory .flow-choice[open]>.flow-entry {background:var(--selection)}
+.social-app[data-appearance] .flow-directory .flow-choice>.flow-entry:hover {background:var(--raised)}
+.social-app[data-appearance] :is(button,summary,input,textarea,select):focus-visible {outline:2px solid var(--action);outline-offset:2px}
+.social-app[data-appearance] :is(.header-actions,.compose-bar,.rail,.chat-filters) button:not(:disabled):hover {
+ background:var(--raised);color:var(--ink)
+}
+.social-app[data-appearance] :is(.header-actions,.chat-filters) button:is(.active,[aria-pressed=true],[aria-expanded=true]) {
+ background:var(--selection);color:var(--action)
+}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) :is(.modal,.modal-actions,.person-card,.people-list,.flow-preview,.account-card,.project-ide,.ide-preview,.compose-menu,.settings-card) {
+ background:var(--surface);border-color:var(--edge);color:var(--ink)
+}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) :is(.modal,.content:not(.chat-content),.project-ide,.workbench) button:not(.primary):not(.send):not(.back-chat):not(.icon-button) {
+ background:var(--raised);border-color:var(--edge);color:var(--ink)
+}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) :is(.modal,.content:not(.chat-content),.project-ide,.workbench) button:not(.primary):not(.send):not(:disabled):hover {
+ background:var(--selection);color:var(--action)
+}
+.social-app[data-appearance] :is(.modal,.content,.workbench,.compose-actions) button:is(.primary,.send):not(:disabled),
+.social-app[data-appearance] .flow-directory .flow-preview button:not(:disabled) {
+ background:var(--action);border-color:var(--action);color:var(--on-action,#fff);box-shadow:none
+}
+.social-app[data-appearance] button:is(.primary,.send):not(:disabled):hover {filter:brightness(1.08)}
+.social-app[data-appearance] :is(input,textarea)::placeholder {color:var(--muted);opacity:1}
+.social-app[data-appearance] .flow-preview button:disabled {color:var(--muted);background:var(--raised);opacity:.8}
+.social-app[data-appearance] .body .content .flow-directory .flow-choice .flow-preview button:not(:disabled) {
+ background:var(--action);color:var(--on-action,#fff);border-color:var(--action)
+}
+
+.social-app .execution-log {
+ margin:10px auto; padding:10px 14px; width:100%; max-width:820px;
+ background:var(--surface); border:1px solid var(--edge); border-radius:8px;
+ font-size:12px; color:var(--ink); overflow-wrap:anywhere;
+}
+.execution-log summary {cursor:pointer;font-weight:550}
+.execution-log ol {list-style:none;padding:0;margin:8px 0;max-height:260px;overflow:auto}
+.execution-log li {display:flex;gap:14px;padding:6px 0;border-top:1px solid var(--edge)}
+.execution-log time {color:var(--muted);font-variant-numeric:tabular-nums;flex-shrink:0}
+.execution-log b {color:#a83925}
+.execution-log li b {display:block}
+.social-app:is([data-appearance="dark"],[data-appearance="black"]) .execution-log b {color:#ffab97}
+.task-dependencies {max-height:160px;overflow:auto;padding:8px;border:1px solid var(--edge);border-radius:6px}
+.task-dependencies summary {cursor:pointer}
+.social-app .task-dependencies label {display:flex;align-items:center;gap:8px;margin:8px 0}
+.social-app .task-dependencies input {width:auto;min-height:0;accent-color:var(--action)}
+.resume-action {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.resume-action button {padding:5px 10px;border-radius:6px;font-size:12px}
+.learning h4 {margin:16px 0 6px}
+.learning p {margin:4px 0 9px;overflow-wrap:anywhere}
+.learning>div {padding-top:8px;border-bottom:1px solid var(--edge)}
+.learning :is(input,select,textarea),.execution-log textarea {display:block;width:100%;margin:6px 0;padding:7px;border-radius:6px}
+.learning button,.execution-log form button {margin:5px 0;padding:6px 9px;border-radius:6px}
+
+.quiet-reply {display:flex;align-items:center;gap:8px;font-size:13px;margin:12px 0}
+.quiet-reply input[type=checkbox] {width:16px;height:16px;margin:0}
+.message-process {font-size:13px;color:var(--muted);margin-top:8px;overflow-wrap:anywhere}
+.message-process summary {cursor:pointer;padding:4px 0}
+.message-process p,.message-process div {white-space:pre-wrap;color:var(--ink);margin:5px 0;padding:6px 12px;border-left:2px solid var(--edge)}
+.message-process span {color:var(--muted);margin-right:6px}
